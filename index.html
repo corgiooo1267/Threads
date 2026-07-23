@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threads 追蹤碼刪除工具</title>
+    <style>
+        :root {
+            --bg-color: #0f1419;
+            --card-bg: #1e2732;
+            --accent-color: #0084ff;
+            --accent-hover: #006bce;
+            --text-color: #f7f9f9;
+            --text-secondary: #8b98a5;
+            --border-color: #38444d;
+            --success-color: #00ba7c;
+            --error-color: #f4212e;
+            --input-bg: #0f1419;
+            --btn-primary-bg: #f7f9f9;
+            --btn-primary-text: #0f1419;
+        }
+
+        [data-theme="light"] {
+            --bg-color: #f7f9f9;
+            --card-bg: #ffffff;
+            --accent-color: #0084ff;
+            --accent-hover: #006bce;
+            --text-color: #0f1419;
+            --text-secondary: #536471;
+            --border-color: #cfd9de;
+            --success-color: #008659;
+            --error-color: #f4212e;
+            --input-bg: #f7f9f9;
+            --btn-primary-bg: #0f1419;
+            --btn-primary-text: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            transition: background-color 0.25s, color 0.25s, border-color 0.25s;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .theme-toggle:hover {
+            border-color: var(--accent-color);
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            padding: 32px;
+            width: 100%;
+            max-width: 560px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            border: 1px solid var(--border-color);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        p.subtitle {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 48px;
+            max-height: 200px;
+            padding: 12px 16px;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-color);
+            font-size: 1rem;
+            outline: none;
+            resize: none;
+            overflow-y: hidden;
+            line-height: 1.4;
+            display: block;
+        }
+
+        textarea:focus {
+            border-color: var(--accent-color);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        button.btn-action {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background-color: var(--btn-primary-bg);
+            color: var(--btn-primary-text);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .btn-secondary {
+            background-color: var(--accent-color);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-secondary:disabled {
+            background-color: var(--border-color);
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .result-group {
+            display: none;
+            background-color: var(--input-bg);
+            border-radius: 8px;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+            max-width: 100%;
+            width: fit-content;
+            margin: 0 auto;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .result-title {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .result-text-container {
+            width: 100%;
+            text-align: center;
+        }
+
+        .result-text {
+            display: inline-block;
+            width: auto;
+            max-width: 100%;
+            word-break: break-all;
+            font-size: 0.95rem;
+            color: var(--success-color);
+            line-height: 1.4;
+        }
+
+        .message {
+            margin-top: 12px;
+            font-size: 0.85rem;
+            text-align: center;
+            min-height: 20px;
+        }
+
+        .message.error {
+            color: var(--error-color);
+        }
+
+        .message.success {
+            color: var(--success-color);
+        }
+
+        .features {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .features ul {
+            list-style-type: disc;
+            padding-left: 20px;
+            margin-top: 8px;
+        }
+
+        .features li {
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()">切換淺色模式</button>
+
+<div class="container">
+    <h1>Threads 追蹤碼刪除工具</h1>
+    <p class="subtitle">自動移除 URL 中的 Query String，保護隱私與簡化連結</p>
+
+    <div class="input-group">
+        <label for="urlInput">輸入 Threads 網址</label>
+        <textarea id="urlInput" placeholder="請貼上 https://www.threads.net/..." autofocus oninput="adjustInputHeight(this)"></textarea>
+    </div>
+
+    <div class="button-group">
+        <button class="btn-action btn-primary" onclick="cleanUrl()">清理網址</button>
+        <button class="btn-action btn-secondary" id="copyBtn" onclick="copyResult()" disabled>複製結果</button>
+    </div>
+
+    <div class="result-group" id="resultGroup">
+        <div class="result-header">
+            <span class="result-title">清理後網址</span>
+        </div>
+        <div class="result-text-container">
+            <div class="result-text" id="resultText"></div>
+        </div>
+    </div>
+
+    <div class="message" id="message"></div>
+
+    <div class="features">
+        <p><strong>功能特色：</strong></p>
+        <ul>
+            <li>移除 Threads 網址 ? 後所有 Query String</li>
+            <li>保留原始路徑與 #fragment</li>
+            <li>支援 threads.com, www.threads.com, threads.net, www.threads.net</li>
+            <li>完全離線執行，無需安裝</li>
+        </ul>
+    </div>
+</div>
+
+<script>
+    const allowedDomains = [
+        'threads.com',
+        'www.threads.com',
+        'threads.net',
+        'www.threads.net'
+    ];
+
+    const urlInput = document.getElementById('urlInput');
+    const resultGroup = document.getElementById('resultGroup');
+    const resultText = document.getElementById('resultText');
+    const copyBtn = document.getElementById('copyBtn');
+    const message = document.getElementById('message');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+
+    function toggleTheme() {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        if (currentTheme === 'light') {
+            document.documentElement.removeAttribute('data-theme');
+            themeToggleBtn.textContent = '切換淺色模式';
+        } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+            themeToggleBtn.textContent = '切換深色模式';
+        }
+    }
+
+    function adjustInputHeight(el) {
+        el.style.height = 'auto';
+        el.style.height = el.scrollHeight + 'px';
+        if (el.scrollHeight > 200) {
+            el.style.overflowY = 'auto';
+        } else {
+            el.style.overflowY = 'hidden';
+        }
+    }
+
+    urlInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            cleanUrl();
+        }
+    });
+
+    function cleanUrl() {
+        const rawInput = urlInput.value.trim();
+        message.textContent = '';
+        message.className = 'message';
+
+        if (!rawInput) {
+            showMessage('請輸入網址', 'error');
+            resetResult();
+            return;
+        }
+
+        let inputToParse = rawInput;
+        if (!/^https?:\/\//i.test(inputToParse)) {
+            inputToParse = 'https://' + inputToParse;
+        }
+
+        try {
+            const parsedUrl = new URL(inputToParse);
+
+            if (!allowedDomains.includes(parsedUrl.hostname.toLowerCase())) {
+                showMessage('請輸入有效的 Threads 網址 (threads.net 或 threads.com)', 'error');
+                resetResult();
+                return;
+            }
+
+            const cleanedUrl = `${parsedUrl.origin}${parsedUrl.pathname}${parsedUrl.hash}`;
+
+            resultText.textContent = cleanedUrl;
+            resultGroup.style.display = 'block';
+            copyBtn.disabled = false;
+            showMessage('網址已成功清理！', 'success');
+        } catch (e) {
+            showMessage('格式不正確，請檢查輸入的網址', 'error');
+            resetResult();
+        }
+    }
+
+    function copyResult() {
+        const textToCopy = resultText.textContent;
+        if (!textToCopy) return;
+
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            showMessage('已複製到剪貼簿！', 'success');
+        }).catch(err => {
+            showMessage('複製失敗，請手動複製', 'error');
+        });
+    }
+
+    function resetResult() {
+        resultGroup.style.display = 'none';
+        resultText.textContent = '';
+        copyBtn.disabled = true;
+    }
+
+    function showMessage(msg, type) {
+        message.textContent = msg;
+        message.className = `message ${type}`;
+    }
+</script>
+
+</body>
+</html>
